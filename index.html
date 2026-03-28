@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PaperAudio</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=DM+Sans:wght@400;500&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #ffffff;
+      --surface: #f6fafa;
+      --surface-hover: #edf5f5;
+      --border: #d4e4e4;
+      --text: #1a2f2f;
+      --text-dim: #6b8a8a;
+      --accent: #2dd4bf;
+      --accent-hover: #14b8a6;
+      --accent-glow: rgba(45, 212, 191, 0.1);
+      --accent-deep: #0d9488;
+      --gradient-start: #2dd4bf;
+      --gradient-end: #06b6d4;
+    }
+
+    body {
+      font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-image:
+        radial-gradient(ellipse at 10% 0%, rgba(45, 212, 191, 0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 90% 100%, rgba(6, 182, 212, 0.05) 0%, transparent 50%);
+    }
+
+    header {
+      width: 100%;
+      padding: 28px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(12px);
+    }
+
+    header svg {
+      width: 28px;
+      height: 28px;
+      color: var(--accent-deep);
+    }
+
+    header h1 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 24px;
+      font-weight: 700;
+      font-style: italic;
+      letter-spacing: -0.02em;
+      color: var(--accent-deep);
+    }
+
+    header span {
+      font-family: 'Silkscreen', monospace;
+      color: var(--text-dim);
+      font-size: 10px;
+      margin-left: auto;
+      letter-spacing: 0.05em;
+      text-transform: lowercase;
+    }
+
+    main {
+      width: 100%;
+      max-width: 720px;
+      padding: 40px 24px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 20px;
+      padding: 56px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+      background: var(--surface);
+    }
+
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-glow);
+      box-shadow: 0 0 40px rgba(45, 212, 191, 0.08);
+    }
+
+    .drop-zone input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .drop-zone svg {
+      width: 44px;
+      height: 44px;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+      opacity: 0.6;
+    }
+
+    .drop-zone.drag-over svg {
+      color: var(--accent);
+      opacity: 1;
+    }
+
+    .drop-zone p {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      color: var(--text-dim);
+    }
+
+    .drop-zone p strong {
+      color: var(--accent-deep);
+      font-weight: 500;
+    }
+
+    .drop-zone .hint {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      margin-top: 8px;
+      color: var(--text-dim);
+      opacity: 0.5;
+      font-style: italic;
+    }
+
+    /* File info */
+    .file-info {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .file-info.visible { display: flex; }
+
+    .file-info .icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .file-info .icon svg {
+      width: 20px;
+      height: 20px;
+      color: white;
+    }
+
+    .file-info .details {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .file-info .name {
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-info .meta {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .file-info .remove {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+      transition: all 0.15s;
+    }
+
+    .file-info .remove:hover {
+      color: var(--text);
+      background: var(--surface-hover);
+    }
+
+    /* Paste area */
+    .paste-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .paste-section label {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .paste-section textarea {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      color: var(--text);
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 14px;
+      line-height: 1.7;
+      resize: vertical;
+      min-height: 160px;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .paste-section textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.1);
+    }
+
+    .paste-section textarea::placeholder {
+      color: var(--text-dim);
+      opacity: 0.45;
+      font-style: italic;
+    }
+
+    /* Divider */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: 'Silkscreen', monospace;
+      color: var(--text-dim);
+      font-size: 9px;
+      text-transform: lowercase;
+      letter-spacing: 0.1em;
+    }
+
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+    }
+
+    /* Player */
+    .player {
+      display: none;
+      flex-direction: column;
+      gap: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 4px 24px rgba(45, 212, 191, 0.04);
+    }
+
+    .player.visible {
+      display: flex;
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .player-controls button {
+      background: none;
+      border: none;
+      color: var(--text);
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 50%;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .player-controls button:hover {
+      background: var(--surface-hover);
+      color: var(--accent-deep);
+    }
+
+    .player-controls button svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .play-btn {
+      width: 56px !important;
+      height: 56px !important;
+      background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end)) !important;
+      border-radius: 50% !important;
+      box-shadow: 0 4px 16px rgba(45, 212, 191, 0.3);
+      transition: all 0.2s ease !important;
+    }
+
+    .play-btn:hover {
+      background: linear-gradient(135deg, var(--accent-hover), #0891b2) !important;
+      box-shadow: 0 6px 24px rgba(45, 212, 191, 0.4);
+      transform: scale(1.04);
+    }
+
+    .play-btn svg {
+      width: 28px !important;
+      height: 28px !important;
+      color: white !important;
+    }
+
+    /* Progress */
+    .progress-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 5px;
+      background: var(--border);
+      border-radius: 3px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+      border-radius: 3px;
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'Silkscreen', monospace;
+      font-size: 9px;
+      color: var(--text-dim);
+      letter-spacing: 0.02em;
+    }
+
+    /* Speed control */
+    .speed-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .speed-section label {
+      font-family: 'Silkscreen', monospace;
+      font-size: 9px;
+      color: var(--text-dim);
+      text-transform: lowercase;
+      letter-spacing: 0.08em;
+    }
+
+    .speed-buttons {
+      display: flex;
+      gap: 4px;
+    }
+
+    .speed-btn {
+      font-family: 'Silkscreen', monospace;
+      background: white;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 500;
+    }
+
+    .speed-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent-deep);
+      background: var(--accent-glow);
+    }
+
+    .speed-btn.active {
+      background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+      border-color: transparent;
+      color: white;
+      box-shadow: 0 2px 8px rgba(45, 212, 191, 0.25);
+    }
+
+    /* Voice select */
+    .voice-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .voice-section label {
+      font-family: 'Silkscreen', monospace;
+      font-size: 9px;
+      color: var(--text-dim);
+      text-transform: lowercase;
+      letter-spacing: 0.08em;
+    }
+
+    .voice-section select {
+      font-family: 'DM Sans', sans-serif;
+      background: white;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .voice-section select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.1);
+    }
+
+    /* Current sentence highlight */
+    .current-text {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 15px;
+      line-height: 1.8;
+      color: var(--text-dim);
+      max-height: 120px;
+      overflow-y: auto;
+      text-align: center;
+      padding: 8px;
+    }
+
+    .current-text .highlight {
+      color: var(--text);
+      font-weight: 400;
+    }
+
+    /* Loading */
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 32px;
+      color: var(--text-dim);
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .loading.visible { display: block; }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Status message */
+    .status {
+      text-align: center;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      color: var(--text-dim);
+      min-height: 20px;
+      font-style: italic;
+    }
+
+    .status.error { color: #e11d48; font-style: normal; }
+
+    /* Settings button */
+    .settings-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 8px;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      margin-left: 12px;
+    }
+
+    .settings-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent-deep);
+    }
+
+    .settings-btn svg {
+      width: 18px !important;
+      height: 18px !important;
+    }
+
+    .settings-btn.has-key {
+      border-color: var(--accent);
+      color: var(--accent-deep);
+      background: var(--accent-glow);
+    }
+
+    /* Settings modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.visible {
+      display: flex;
+    }
+
+    .modal {
+      background: white;
+      border-radius: 20px;
+      padding: 32px;
+      max-width: 440px;
+      width: 90%;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.12);
+    }
+
+    .modal h2 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 20px;
+      margin-bottom: 4px;
+    }
+
+    .modal .subtitle {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-bottom: 20px;
+      font-style: italic;
+    }
+
+    .modal label {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .modal input[type="password"],
+    .modal input[type="text"] {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      transition: border-color 0.2s;
+    }
+
+    .modal input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.1);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 20px;
+      justify-content: flex-end;
+    }
+
+    .modal-actions button {
+      font-family: 'DM Sans', sans-serif;
+      padding: 8px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+    }
+
+    .btn-cancel {
+      background: var(--surface);
+      color: var(--text-dim);
+      border: 1px solid var(--border) !important;
+    }
+
+    .btn-cancel:hover {
+      background: var(--surface-hover);
+    }
+
+    .btn-save {
+      background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+      color: white;
+      font-weight: 500;
+    }
+
+    .btn-save:hover {
+      opacity: 0.9;
+    }
+
+    /* TTS mode toggle */
+    .tts-mode {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      justify-content: center;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .tts-mode label {
+      font-family: 'Silkscreen', monospace;
+      font-size: 9px;
+      color: var(--text-dim);
+      text-transform: lowercase;
+      letter-spacing: 0.08em;
+    }
+
+    .tts-toggle {
+      display: flex;
+      gap: 2px;
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 2px;
+      border: 1px solid var(--border);
+    }
+
+    .tts-toggle button {
+      font-family: 'Silkscreen', monospace;
+      padding: 5px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      background: transparent;
+      color: var(--text-dim);
+      transition: all 0.2s;
+      font-weight: 500;
+    }
+
+    .tts-toggle button.active {
+      background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+      color: white;
+      box-shadow: 0 1px 4px rgba(45, 212, 191, 0.25);
+    }
+
+    .tts-toggle button:hover:not(.active) {
+      color: var(--text);
+    }
+
+    /* ElevenLabs voice select */
+    .el-voice-section {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .el-voice-section.visible {
+      display: flex;
+    }
+
+    .el-voice-section label {
+      font-family: 'Silkscreen', monospace;
+      font-size: 9px;
+      color: var(--text-dim);
+      text-transform: lowercase;
+      letter-spacing: 0.08em;
+    }
+
+    .el-voice-section select {
+      font-family: 'DM Sans', sans-serif;
+      background: white;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .el-voice-section select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.1);
+    }
+
+    /* Paper Queue */
+    .queue-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .queue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .queue-header h2 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 16px;
+      font-style: italic;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .queue-header span {
+      font-family: 'Silkscreen', monospace;
+      font-size: 9px;
+      color: var(--text-dim);
+    }
+
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .queue-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      transition: all 0.2s;
+    }
+
+    .queue-item:hover {
+      border-color: var(--accent);
+    }
+
+    .queue-item.active {
+      border-color: var(--accent);
+      background: var(--accent-glow);
+    }
+
+    .queue-item .q-number {
+      font-family: 'Silkscreen', monospace;
+      font-size: 10px;
+      color: var(--text-dim);
+      width: 20px;
+      flex-shrink: 0;
+    }
+
+    .queue-item .q-name {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 14px;
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .queue-item .q-meta {
+      font-family: 'Silkscreen', monospace;
+      font-size: 8px;
+      color: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    .queue-item .q-remove {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 2px;
+      border-radius: 4px;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+
+    .queue-item .q-remove:hover {
+      color: #e11d48;
+    }
+
+    .queue-item .q-play {
+      background: none;
+      border: none;
+      color: var(--accent-deep);
+      cursor: pointer;
+      padding: 2px;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+
+    .queue-item .q-play:hover {
+      color: var(--accent);
+    }
+
+    .queue-empty {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 20px;
+      font-style: italic;
+      opacity: 0.6;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+      <line x1="12" y1="19" x2="12" y2="23"/>
+      <line x1="8" y1="23" x2="16" y2="23"/>
+    </svg>
+    <h1>PaperAudio</h1>
+    <span>Listen to research papers</span>
+    <button class="settings-btn" id="settingsBtn" title="API Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <h2>Settings</h2>
+      <p class="subtitle">Connect ElevenLabs for natural-sounding voices</p>
+      <label for="apiKeyInput">ElevenLabs API Key</label>
+      <input type="password" id="apiKeyInput" placeholder="sk_..." autocomplete="off">
+      <div class="modal-actions">
+        <button class="btn-cancel" id="modalCancel">Cancel</button>
+        <button class="btn-save" id="modalSave">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <!-- Upload -->
+    <div class="drop-zone" id="dropZone">
+      <input type="file" accept=".pdf" id="fileInput" multiple>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="12" y1="18" x2="12" y2="12"/>
+        <polyline points="9 15 12 12 15 15"/>
+      </svg>
+      <p><strong>Drop a PDF here</strong> or click to upload</p>
+      <p class="hint">Research papers, articles, documents</p>
+    </div>
+
+    <!-- File info -->
+    <div class="file-info" id="fileInfo">
+      <div class="icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+        </svg>
+      </div>
+      <div class="details">
+        <div class="name" id="fileName"></div>
+        <div class="meta" id="fileMeta"></div>
+      </div>
+      <button class="remove" id="removeFile" title="Remove file">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="divider">or paste text</div>
+
+    <!-- Paste area -->
+    <div class="paste-section">
+      <textarea id="textInput" placeholder="Paste the text of a research paper here..."></textarea>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>Extracting text from PDF...</p>
+    </div>
+
+    <!-- Status -->
+    <div class="status" id="status"></div>
+
+    <!-- Player -->
+    <div class="player" id="player">
+      <div class="current-text" id="currentText"></div>
+
+      <div class="progress-section">
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-labels">
+          <span id="currentChunk">0 / 0</span>
+          <span id="percentDone">0%</span>
+        </div>
+      </div>
+
+      <div class="player-controls">
+        <button id="skipBack" title="Previous section">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="19 20 9 12 19 4 19 20"/>
+            <line x1="5" y1="19" x2="5" y2="5"/>
+          </svg>
+        </button>
+        <button class="play-btn" id="playBtn" title="Play / Pause">
+          <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+            <polygon points="6 3 20 12 6 21 6 3"/>
+          </svg>
+          <svg id="pauseIcon" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="display:none;">
+            <rect x="5" y="3" width="5" height="18"/><rect x="14" y="3" width="5" height="18"/>
+          </svg>
+        </button>
+        <button id="skipForward" title="Next section">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 4 15 12 5 20 5 4"/>
+            <line x1="19" y1="5" x2="19" y2="19"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="speed-section">
+        <label>Speed</label>
+        <div class="speed-buttons">
+          <button class="speed-btn" data-speed="0.5">0.5x</button>
+          <button class="speed-btn" data-speed="0.75">0.75x</button>
+          <button class="speed-btn active" data-speed="1">1x</button>
+          <button class="speed-btn" data-speed="1.25">1.25x</button>
+          <button class="speed-btn" data-speed="1.5">1.5x</button>
+          <button class="speed-btn" data-speed="2">2x</button>
+        </div>
+      </div>
+
+      <div class="tts-mode" id="ttsMode">
+        <label>Engine</label>
+        <div class="tts-toggle">
+          <button class="active" data-engine="browser">Browser</button>
+          <button data-engine="elevenlabs">ElevenLabs</button>
+        </div>
+      </div>
+
+      <div class="voice-section" id="browserVoiceSection">
+        <label>Voice</label>
+        <select id="voiceSelect"></select>
+      </div>
+
+      <div class="el-voice-section" id="elVoiceSection">
+        <label>Voice</label>
+        <select id="elVoiceSelect">
+          <option value="21m00Tcm4TlvDq8ikWAM">Rachel</option>
+          <option value="EXAVITQu4vr4xnSDxMaL">Bella</option>
+          <option value="AZnzlk1XvdvUeBnXmlld">Domi</option>
+          <option value="MF3mGyEYCl7XYWbV9V6O">Elli</option>
+          <option value="TxGEqnHWrfWFTfGW9XjX">Josh</option>
+          <option value="VR6AewLTigWG4xSOukaG">Arnold</option>
+          <option value="pNInz6obpgDQGcFmaJgB">Adam</option>
+          <option value="yoZ06aMxZJJ28mfd3POQ">Sam</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Paper Queue -->
+    <div class="queue-section">
+      <div class="queue-header">
+        <h2>Queue</h2>
+        <span id="queueCount">0 papers</span>
+      </div>
+      <div class="queue-list" id="queueList">
+        <div class="queue-empty" id="queueEmpty">Drop or upload PDFs to build your listening queue</div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    // PDF.js setup
+    const pdfjsLib = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+
+    // State
+    let chunks = [];
+    let currentIndex = 0;
+    let isPlaying = false;
+    let currentRate = 1;
+    let utterance = null;
+    let currentAudio = null;
+    let ttsEngine = 'browser'; // 'browser' or 'elevenlabs'
+
+    // Queue state
+    let queue = []; // { name, size, text, chunks }
+    let activeQueueIndex = -1;
+
+    // Elements
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileInfo = document.getElementById('fileInfo');
+    const fileName = document.getElementById('fileName');
+    const fileMeta = document.getElementById('fileMeta');
+    const removeFile = document.getElementById('removeFile');
+    const textInput = document.getElementById('textInput');
+    const loading = document.getElementById('loading');
+    const status = document.getElementById('status');
+    const player = document.getElementById('player');
+    const currentText = document.getElementById('currentText');
+    const progressFill = document.getElementById('progressFill');
+    const currentChunk = document.getElementById('currentChunk');
+    const percentDone = document.getElementById('percentDone');
+    const playBtn = document.getElementById('playBtn');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const skipBack = document.getElementById('skipBack');
+    const skipForward = document.getElementById('skipForward');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const elVoiceSelect = document.getElementById('elVoiceSelect');
+    const progressBar = document.getElementById('progressBar');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const modalCancel = document.getElementById('modalCancel');
+    const modalSave = document.getElementById('modalSave');
+    const browserVoiceSection = document.getElementById('browserVoiceSection');
+    const elVoiceSection = document.getElementById('elVoiceSection');
+    const queueList = document.getElementById('queueList');
+    const queueCount = document.getElementById('queueCount');
+    const queueEmpty = document.getElementById('queueEmpty');
+
+    // API Key management
+    function getApiKey() {
+      return localStorage.getItem('elevenlabs_api_key') || '';
+    }
+
+    function saveApiKey(key) {
+      localStorage.setItem('elevenlabs_api_key', key);
+      updateSettingsBtn();
+    }
+
+    function updateSettingsBtn() {
+      if (getApiKey()) {
+        settingsBtn.classList.add('has-key');
+      } else {
+        settingsBtn.classList.remove('has-key');
+      }
+    }
+
+    updateSettingsBtn();
+
+    // Settings modal
+    settingsBtn.addEventListener('click', () => {
+      apiKeyInput.value = getApiKey();
+      modalOverlay.classList.add('visible');
+    });
+
+    modalCancel.addEventListener('click', () => {
+      modalOverlay.classList.remove('visible');
+    });
+
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) modalOverlay.classList.remove('visible');
+    });
+
+    modalSave.addEventListener('click', () => {
+      saveApiKey(apiKeyInput.value.trim());
+      modalOverlay.classList.remove('visible');
+      if (apiKeyInput.value.trim()) {
+        setStatus('ElevenLabs API key saved');
+        // Auto-switch to ElevenLabs
+        setEngine('elevenlabs');
+      }
+    });
+
+    // TTS engine toggle
+    function setEngine(engine) {
+      ttsEngine = engine;
+      document.querySelectorAll('.tts-toggle button').forEach(b => {
+        b.classList.toggle('active', b.dataset.engine === engine);
+      });
+      browserVoiceSection.style.display = engine === 'browser' ? 'flex' : 'none';
+      elVoiceSection.classList.toggle('visible', engine === 'elevenlabs');
+    }
+
+    document.querySelectorAll('.tts-toggle button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.engine === 'elevenlabs' && !getApiKey()) {
+          settingsBtn.click();
+          return;
+        }
+        setEngine(btn.dataset.engine);
+      });
+    });
+
+    // Load ElevenLabs voices dynamically
+    async function loadElevenLabsVoices() {
+      const key = getApiKey();
+      if (!key) return;
+
+      try {
+        const resp = await fetch('https://api.elevenlabs.io/v1/voices', {
+          headers: { 'xi-api-key': key }
+        });
+        if (!resp.ok) return;
+        const data = await resp.json();
+
+        elVoiceSelect.innerHTML = '';
+        data.voices.forEach(voice => {
+          const opt = document.createElement('option');
+          opt.value = voice.voice_id;
+          opt.textContent = voice.name;
+          elVoiceSelect.appendChild(opt);
+        });
+      } catch (e) {
+        // Keep default voices on error
+      }
+    }
+
+    if (getApiKey()) loadElevenLabsVoices();
+
+    // Load browser voices
+    function loadVoices() {
+      const voices = speechSynthesis.getVoices();
+      voiceSelect.innerHTML = '';
+
+      const english = voices.filter(v => v.lang.startsWith('en'));
+      const others = voices.filter(v => !v.lang.startsWith('en'));
+      const sorted = [...english, ...others];
+
+      sorted.forEach(voice => {
+        const opt = document.createElement('option');
+        opt.value = voice.name;
+        opt.textContent = `${voice.name} (${voice.lang})`;
+        if (voice.default) opt.selected = true;
+        voiceSelect.appendChild(opt);
+      });
+
+      if (english.length > 0 && !voices.find(v => v.default && v.lang.startsWith('en'))) {
+        voiceSelect.value = english[0].name;
+      }
+    }
+
+    speechSynthesis.onvoiceschanged = loadVoices;
+    loadVoices();
+
+    // PDF extraction
+    async function extractTextFromPDF(arrayBuffer) {
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        const pageText = content.items.map(item => item.str).join(' ');
+        fullText += pageText + '\n\n';
+      }
+
+      return fullText;
+    }
+
+    // Clean and chunk text
+    function processText(text) {
+      let cleaned = text
+        .replace(/(\w)-\s*\n\s*(\w)/g, '$1$2')
+        .replace(/\n{3,}/g, '\n\n')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+
+      const sentences = cleaned.match(/[^.!?]+[.!?]+/g) || [cleaned];
+      const grouped = [];
+      let buffer = '';
+
+      for (const sentence of sentences) {
+        buffer += sentence.trim() + ' ';
+        if (buffer.split(/[.!?]+/).length > 3 || buffer.length > 300) {
+          grouped.push(buffer.trim());
+          buffer = '';
+        }
+      }
+      if (buffer.trim()) grouped.push(buffer.trim());
+
+      return grouped;
+    }
+
+    // File handling
+    async function handleFile(file) {
+      if (file.type !== 'application/pdf') {
+        setStatus('Please upload a PDF file.', true);
+        return;
+      }
+
+      loading.classList.add('visible');
+      setStatus(`Extracting text from ${file.name}...`);
+
+      try {
+        const buffer = await file.arrayBuffer();
+        const text = await extractTextFromPDF(buffer);
+
+        if (!text.trim()) {
+          setStatus('Could not extract text. The PDF may be scanned/image-based.', true);
+          loading.classList.remove('visible');
+          return;
+        }
+
+        loading.classList.remove('visible');
+        addToQueue(file.name, text);
+        setStatus(`Added "${file.name}" to queue`);
+      } catch (err) {
+        loading.classList.remove('visible');
+        setStatus('Error reading PDF: ' + err.message, true);
+      }
+    }
+
+    async function handleFiles(files) {
+      for (const file of files) {
+        await handleFile(file);
+      }
+    }
+
+    function showPlayer() {
+      player.classList.add('visible');
+      updateDisplay();
+    }
+
+    function updateDisplay() {
+      if (chunks.length === 0) return;
+
+      const pct = Math.round(((currentIndex + 1) / chunks.length) * 100);
+      progressFill.style.width = pct + '%';
+      currentChunk.textContent = `${currentIndex + 1} / ${chunks.length}`;
+      percentDone.textContent = pct + '%';
+      currentText.innerHTML = `<span class="highlight">${chunks[currentIndex]}</span>`;
+    }
+
+    function setStatus(msg, isError = false) {
+      status.textContent = msg;
+      status.className = 'status' + (isError ? ' error' : '');
+    }
+
+    // ElevenLabs TTS
+    async function speakElevenLabs(index) {
+      if (index >= chunks.length) {
+        stopPlayback();
+        if (activeQueueIndex >= 0 && activeQueueIndex < queue.length - 1) {
+          playNextInQueue();
+          return;
+        }
+        setStatus('Finished reading.');
+        return;
+      }
+
+      currentIndex = index;
+      updateDisplay();
+      setStatus('Generating audio...');
+
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        setStatus('No API key set. Click the settings icon.', true);
+        stopPlayback();
+        return;
+      }
+
+      const voiceId = elVoiceSelect.value;
+
+      try {
+        const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+          method: 'POST',
+          headers: {
+            'xi-api-key': apiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            text: chunks[index],
+            model_id: 'eleven_multilingual_v2',
+            voice_settings: {
+              stability: 0.5,
+              similarity_boost: 0.75,
+            }
+          })
+        });
+
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.detail?.message || `API error ${resp.status}`);
+        }
+
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+
+        if (currentAudio) {
+          currentAudio.pause();
+          URL.revokeObjectURL(currentAudio.src);
+        }
+
+        currentAudio = new Audio(url);
+        currentAudio.playbackRate = currentRate;
+
+        currentAudio.onended = () => {
+          URL.revokeObjectURL(url);
+          if (isPlaying) {
+            speakElevenLabs(currentIndex + 1);
+          }
+        };
+
+        currentAudio.onerror = () => {
+          setStatus('Audio playback error', true);
+          stopPlayback();
+        };
+
+        currentAudio.play();
+        setStatus('Playing...');
+      } catch (err) {
+        setStatus('ElevenLabs error: ' + err.message, true);
+        stopPlayback();
+      }
+    }
+
+    // Browser TTS
+    function speakBrowser(index) {
+      speechSynthesis.cancel();
+      if (index >= chunks.length) {
+        stopPlayback();
+        if (activeQueueIndex >= 0 && activeQueueIndex < queue.length - 1) {
+          playNextInQueue();
+          return;
+        }
+        setStatus('Finished reading.');
+        return;
+      }
+
+      currentIndex = index;
+      updateDisplay();
+
+      utterance = new SpeechSynthesisUtterance(chunks[index]);
+      utterance.rate = currentRate;
+
+      const voices = speechSynthesis.getVoices();
+      const chosen = voices.find(v => v.name === voiceSelect.value);
+      if (chosen) utterance.voice = chosen;
+
+      utterance.onend = () => {
+        if (isPlaying) {
+          speakBrowser(currentIndex + 1);
+        }
+      };
+
+      utterance.onerror = (e) => {
+        if (e.error !== 'canceled') {
+          setStatus('Speech error: ' + e.error, true);
+          stopPlayback();
+        }
+      };
+
+      speechSynthesis.speak(utterance);
+    }
+
+    function speak(index) {
+      if (ttsEngine === 'elevenlabs') {
+        speakElevenLabs(index);
+      } else {
+        speakBrowser(index);
+      }
+    }
+
+    function startPlayback() {
+      if (chunks.length === 0) {
+        const text = textInput.value.trim();
+        if (!text) {
+          setStatus('Upload a PDF or paste text first.', true);
+          return;
+        }
+        chunks = processText(text);
+        currentIndex = 0;
+        showPlayer();
+      }
+
+      isPlaying = true;
+      playIcon.style.display = 'none';
+      pauseIcon.style.display = 'block';
+      speak(currentIndex);
+      setStatus('Playing...');
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      speechSynthesis.cancel();
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      playIcon.style.display = 'block';
+      pauseIcon.style.display = 'none';
+    }
+
+    // Queue functions
+    function renderQueue() {
+      queueCount.textContent = `${queue.length} paper${queue.length !== 1 ? 's' : ''}`;
+      queueEmpty.style.display = queue.length === 0 ? 'block' : 'none';
+
+      // Remove old items (keep the empty message)
+      queueList.querySelectorAll('.queue-item').forEach(el => el.remove());
+
+      queue.forEach((item, i) => {
+        const div = document.createElement('div');
+        div.className = 'queue-item' + (i === activeQueueIndex ? ' active' : '');
+        div.innerHTML = `
+          <span class="q-number">${String(i + 1).padStart(2, '0')}</span>
+          <span class="q-name">${item.name}</span>
+          <span class="q-meta">${item.chunks.length} sections</span>
+          <button class="q-play" title="Play this paper">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          </button>
+          <button class="q-remove" title="Remove from queue">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        `;
+
+        div.querySelector('.q-play').addEventListener('click', () => playQueueItem(i));
+        div.querySelector('.q-remove').addEventListener('click', () => removeQueueItem(i));
+
+        queueList.appendChild(div);
+      });
+    }
+
+    function addToQueue(name, text) {
+      const itemChunks = processText(text);
+      queue.push({ name, text, chunks: itemChunks });
+      renderQueue();
+
+      // If nothing is playing, auto-load the first item
+      if (activeQueueIndex === -1) {
+        playQueueItem(0);
+      }
+    }
+
+    function playQueueItem(index) {
+      stopPlayback();
+      activeQueueIndex = index;
+      const item = queue[index];
+      chunks = item.chunks;
+      currentIndex = 0;
+
+      fileName.textContent = item.name;
+      fileMeta.textContent = `${chunks.length} sections`;
+      fileInfo.classList.add('visible');
+      dropZone.style.display = 'none';
+
+      showPlayer();
+      setStatus(`Ready — ${item.name}`);
+      renderQueue();
+    }
+
+    function removeQueueItem(index) {
+      if (index === activeQueueIndex) {
+        stopPlayback();
+        activeQueueIndex = -1;
+        chunks = [];
+        currentIndex = 0;
+        player.classList.remove('visible');
+      } else if (index < activeQueueIndex) {
+        activeQueueIndex--;
+      }
+      queue.splice(index, 1);
+      renderQueue();
+
+      if (queue.length === 0) {
+        fileInfo.classList.remove('visible');
+        dropZone.style.display = '';
+        setStatus('');
+      }
+    }
+
+    function playNextInQueue() {
+      if (activeQueueIndex < queue.length - 1) {
+        playQueueItem(activeQueueIndex + 1);
+        startPlayback();
+      } else {
+        setStatus('Queue finished.');
+      }
+    }
+
+    // Event listeners
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('drag-over');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) handleFiles(fileInput.files);
+    });
+
+    removeFile.addEventListener('click', () => {
+      stopPlayback();
+      chunks = [];
+      currentIndex = 0;
+      activeQueueIndex = -1;
+      queue = [];
+      fileInfo.classList.remove('visible');
+      dropZone.style.display = '';
+      player.classList.remove('visible');
+      textInput.value = '';
+      fileInput.value = '';
+      setStatus('');
+      renderQueue();
+    });
+
+    playBtn.addEventListener('click', () => {
+      if (isPlaying) {
+        stopPlayback();
+        setStatus('Paused');
+      } else {
+        startPlayback();
+      }
+    });
+
+    skipBack.addEventListener('click', () => {
+      if (currentIndex > 0) {
+        const wasPlaying = isPlaying;
+        stopPlayback();
+        currentIndex--;
+        updateDisplay();
+        if (wasPlaying) {
+          isPlaying = true;
+          playIcon.style.display = 'none';
+          pauseIcon.style.display = 'block';
+          speak(currentIndex);
+        }
+      }
+    });
+
+    skipForward.addEventListener('click', () => {
+      if (currentIndex < chunks.length - 1) {
+        const wasPlaying = isPlaying;
+        stopPlayback();
+        currentIndex++;
+        updateDisplay();
+        if (wasPlaying) {
+          isPlaying = true;
+          playIcon.style.display = 'none';
+          pauseIcon.style.display = 'block';
+          speak(currentIndex);
+        }
+      }
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentRate = parseFloat(btn.dataset.speed);
+
+        // Update playback rate on current audio
+        if (currentAudio) {
+          currentAudio.playbackRate = currentRate;
+        }
+        if (isPlaying && ttsEngine === 'browser') {
+          speechSynthesis.cancel();
+          speakBrowser(currentIndex);
+        }
+      });
+    });
+
+    progressBar.addEventListener('click', (e) => {
+      const rect = progressBar.getBoundingClientRect();
+      const pct = (e.clientX - rect.left) / rect.width;
+      const newIndex = Math.floor(pct * chunks.length);
+      const wasPlaying = isPlaying;
+      stopPlayback();
+      currentIndex = Math.max(0, Math.min(newIndex, chunks.length - 1));
+      updateDisplay();
+      if (wasPlaying) {
+        isPlaying = true;
+        playIcon.style.display = 'none';
+        pauseIcon.style.display = 'block';
+        speak(currentIndex);
+      }
+    });
+
+    // Allow pasted text to also be played
+    textInput.addEventListener('input', () => {
+      const text = textInput.value.trim();
+      if (text && !fileInfo.classList.contains('visible')) {
+        chunks = processText(text);
+        currentIndex = 0;
+        showPlayer();
+        setStatus(`Ready — ${chunks.length} sections from pasted text`);
+      } else if (!text) {
+        player.classList.remove('visible');
+        chunks = [];
+      }
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.target === textInput || e.target === apiKeyInput) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        playBtn.click();
+      } else if (e.code === 'ArrowLeft') {
+        skipBack.click();
+      } else if (e.code === 'ArrowRight') {
+        skipForward.click();
+      }
+    });
+
+    // Auto-switch to ElevenLabs if key exists
+    if (getApiKey()) {
+      setEngine('elevenlabs');
+    }
+  </script>
+</body>
+</html>
